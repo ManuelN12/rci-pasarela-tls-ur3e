@@ -31,7 +31,7 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | PKI propia con OpenSSL: CA, pasarela, cliente-a y cliente-b; prueba de humo | ✅ En casa (SAN 127.0.0.1). Registro en [`docs/E1_registro_pki.md`](docs/E1_registro_pki.md) |
-| 2 | Diseño de la pasarela: conexiones, hilos y cierres | ⏳ |
+| 2 | Diseño de la pasarela: conexiones, hilos y cierres | 📝 Pendiente de revisión del profesor: [`docs/E2_diseno_pasarela.md`](docs/E2_diseno_pasarela.md) |
 | 3 | Pasarela contra un servidor de eco (requisitos P1–P16) | ⏳ |
 | 4 | Cliente seguro (requisitos C1–C10) | ⏳ |
 | 5 | Pasarela con el robot real y pruebas de aceptación | ⏳ |
@@ -40,7 +40,9 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 
 ```
 ├── docs/
-│   └── E1_registro_pki.md     E1 · registro de la PKI, prueba de humo y análisis de la captura
+│   ├── E1_registro_pki.md     E1 · registro de la PKI, prueba de humo y análisis de la captura
+│   ├── E2_diseno_pasarela.md  E2 · diseño: conexiones, hilos y qué se cierra en cada caso
+│   └── img/                   capturas de pantalla para el informe
 ├── pki/
 │   ├── certificados/          ca.crt y certificados de los equipos (solo la parte pública)
 │   ├── salidas/               salidas de openssl para el informe (la captura .pcap no se versiona)
