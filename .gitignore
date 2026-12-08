@@ -1,0 +1,28 @@
+# ---------------------------------------------------------------------------
+# SECRETOS: nunca al repositorio (requisito E3: "sin claves privadas, sin .p12
+# y sin contraseñas"). Si una clave llega a GitHub, hay que darla por robada.
+# ---------------------------------------------------------------------------
+*.key
+*.p12
+*.pfx
+ca-privado/
+
+# Ficheros intermedios de la PKI que no hace falta versionar
+*.csr
+*.srl
+
+# Configuración real del laboratorio (se versiona solo la de ejemplo)
+config/pasarela.json
+config/cliente.json
+
+# Registros y capturas (las capturas van en el zip de entrega, no en el repositorio)
+*.log
+logs/
+*.pcap
+*.pcapng
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
