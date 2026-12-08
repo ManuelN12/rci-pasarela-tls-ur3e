@@ -1,0 +1,4 @@
+-rw------- 1 manueln12 manueln12 1866 Dec  8 20:42 ca-privado/ca.key
+-rw------- 1 manueln12 manueln12 1886 Dec  8 20:48 cliente-a/cliente-a.key
+-rw------- 1 manueln12 manueln12 1886 Dec  8 20:48 cliente-b/cliente-b.key
+-rw------- 1 manueln12 manueln12 1886 Dec  8 20:48 pasarela/pasarela.key

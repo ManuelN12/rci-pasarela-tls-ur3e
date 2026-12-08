@@ -30,11 +30,28 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | PKI propia con OpenSSL: CA, pasarela, cliente-a y cliente-b; prueba de humo | ⏳ |
+| 1 | PKI propia con OpenSSL: CA, pasarela, cliente-a y cliente-b; prueba de humo | ✅ En casa (SAN 127.0.0.1). Registro en [`docs/E1_registro_pki.md`](docs/E1_registro_pki.md) |
 | 2 | Diseño de la pasarela: conexiones, hilos y cierres | ⏳ |
 | 3 | Pasarela contra un servidor de eco (requisitos P1–P16) | ⏳ |
 | 4 | Cliente seguro (requisitos C1–C10) | ⏳ |
 | 5 | Pasarela con el robot real y pruebas de aceptación | ⏳ |
+
+## Estructura
+
+```
+├── docs/
+│   └── E1_registro_pki.md     E1 · registro de la PKI, prueba de humo y análisis de la captura
+├── pki/
+│   ├── certificados/          ca.crt y certificados de los equipos (solo la parte pública)
+│   ├── salidas/               salidas de openssl para el informe (la captura .pcap no se versiona)
+│   ├── pasarela.ext           extensiones del certificado de servidor
+│   ├── cliente.ext            extensiones de los certificados de cliente
+│   └── reemitir_pasarela.sh   en el laboratorio: reemite el certificado de la pasarela con su IP real
+├── README.md
+└── .gitignore                 excluye claves, .p12, configuraciones reales, registros y capturas
+```
+
+La PKI completa (con las claves) vive en `~/pki`, en el disco de Linux, no en el repositorio.
 
 ## Seguridad del repositorio
 

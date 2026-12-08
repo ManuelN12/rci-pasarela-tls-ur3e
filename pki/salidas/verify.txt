@@ -1,0 +1,3 @@
+pasarela/pasarela.crt: OK
+cliente-a/cliente-a.crt: OK
+cliente-b/cliente-b.crt: OK
