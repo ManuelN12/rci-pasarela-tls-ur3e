@@ -179,9 +179,14 @@ Client Hello es tan grande: la clave pública de ML-KEM-768 ocupa 1184 bytes.
 = TLS 1.3` y el grupo X25519MLKEM768 (su parte del intercambio: 1120 bytes).
 
 Los campos de versión "antiguos" mienten a propósito, por compatibilidad con equipos intermedios que no
-conocen TLS 1.3: la cabecera del registro del Client Hello dice TLS 1.0 (por eso Wireshark lo etiqueta
-`TLSv1`) y el campo de versión del Server Hello dice TLS 1.2. La versión real se negocia en la extensión
-`supported_versions`, y Wireshark la usa para etiquetar el resto como `TLSv1.3`.
+conocen TLS 1.3: la cabecera del registro del Client Hello dice TLS 1.0 y el campo de versión del
+Server Hello dice TLS 1.2. La versión real se negocia en la extensión `supported_versions`, y Wireshark
+(4.6) la usa para etiquetar la conexión como `TLSv1.3`. El paquete 2 de la captura aparece como
+`TLSv1.2`: es el final de la primera prueba, cuyo handshake ocurrió antes de empezar a capturar;
+sin ver el handshake, Wireshark solo tiene la versión de la cabecera del registro.
+
+En la columna *Length* de Wireshark se ve el tamaño de la trama completa: 1526 bytes del Client Hello
+= 1460 de datos TLS + 66 de cabeceras (14 Ethernet + 20 IP + 32 TCP con opciones).
 
 **Desde ahí todo va cifrado.** El mismo paquete 9 lleva un *Change Cipher Spec* (solo de compatibilidad
 con equipos intermedios antiguos; en TLS 1.3 no hace nada) y cinco registros *Application Data* de
