@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Los scripts de bash se ejecutan en Linux/WSL: siempre con saltos de línea LF.
+# Con CRLF (Windows), bash falla con errores como "$'\r': command not found".
+*.sh  text eol=lf
+*.ext text eol=lf
