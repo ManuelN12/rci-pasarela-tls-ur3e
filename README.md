@@ -33,7 +33,7 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 | 1 | PKI propia con OpenSSL: CA, pasarela, cliente-a y cliente-b; prueba de humo | ✅ En casa (SAN 127.0.0.1). Registro en [`docs/E1_registro_pki.md`](docs/E1_registro_pki.md) |
 | 2 | Diseño de la pasarela: conexiones, hilos y cierres | 📝 Pendiente de revisión del profesor: [`docs/E2_diseno_pasarela.md`](docs/E2_diseno_pasarela.md) |
 | 3 | Pasarela contra un servidor de eco (requisitos P1–P16) | ✅ 16 pruebas automáticas superadas |
-| 4 | Cliente seguro (requisitos C1–C10) | ⏳ |
+| 4 | Cliente seguro (requisitos C1–C10) | ✅ En casa con el robot falso; 14 pruebas automáticas. [`docs/F4_cliente_seguro.md`](docs/F4_cliente_seguro.md) |
 | 5 | Pasarela con el robot real y pruebas de aceptación | ⏳ |
 
 ## Estructura
@@ -42,6 +42,7 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 ├── docs/
 │   ├── E1_registro_pki.md     E1 · registro de la PKI, prueba de humo y análisis de la captura
 │   ├── E2_diseno_pasarela.md  E2 · diseño: conexiones, hilos y qué se cierra en cada caso
+│   ├── F4_cliente_seguro.md   Fase 4 · qué se reutiliza del cliente, requisitos C1–C10, mensajes y tiempos
 │   └── img/                   capturas de pantalla para el informe
 ├── pki/
 │   ├── certificados/          ca.crt y certificados de los equipos (solo la parte pública)
@@ -49,14 +50,25 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 │   ├── pasarela.ext           extensiones del certificado de servidor
 │   ├── cliente.ext            extensiones de los certificados de cliente
 │   └── reemitir_pasarela.sh   en el laboratorio: reemite el certificado de la pasarela con su IP real
+├── cliente/
+│   ├── ur_protocolo.py        decodificación de los mensajes del UR3e (SIN CAMBIOS, de la práctica de TCP/IP)
+│   ├── ur_conexion.py         conexión con el robot (de la práctica de TCP/IP; solo cambia el transporte)
+│   └── transporte.py          TransporteTCP (directo) y TransporteTLS (pasarela)
 ├── config/
-│   ├── pasarela.ejemplo.json  configuración de ejemplo (laboratorio)
-│   └── pasarela.casa.json     Fase 3 en casa: escucha en 127.0.0.1, destino = servidor de eco
+│   ├── pasarela.ejemplo.json  configuración de ejemplo de la pasarela (laboratorio)
+│   ├── pasarela.casa.json     Fase 3 en casa: escucha en 127.0.0.1, destino = servidor de eco
+│   ├── pasarela.casa-robot.json  Fase 4 en casa: destino = robot falso (127.0.0.1:30001)
+│   ├── cliente.ejemplo.json   configuración de ejemplo del cliente (laboratorio)
+│   └── cliente.casa.json      Fase 4 en casa
 ├── herramientas/
-│   └── servidor_eco.py        servidor TCP de eco (hace de "robot" en la Fase 3)
+│   ├── servidor_eco.py        servidor TCP de eco (hace de "robot" en la Fase 3)
+│   └── robot_falso.py         imita la interfaz primaria del UR3e (SIN CAMBIOS, de la práctica de TCP/IP)
 ├── pruebas/
-│   └── test_pasarela.py       una prueba automática por requisito (P1–P16)
+│   ├── test_pasarela.py       una prueba automática por requisito (P1–P16)
+│   └── test_cliente.py        pruebas del cliente (C1–C10)
+├── medidas/                   CSV de los tiempos de respuesta (C10)
 ├── pasarela.py                la pasarela
+├── cliente_seguro.py          el cliente seguro (menú y órdenes)
 ├── README.md
 └── .gitignore                 excluye claves, .p12, configuraciones reales, registros y capturas
 ```
@@ -88,13 +100,30 @@ openssl s_client -connect 127.0.0.1:3000 -tls1_3 -CAfile ~/pki/publico/ca.crt \
 Lo que se escribe vuelve por el eco. El registro queda en `registros/pasarela.log`. `Ctrl+C` detiene la
 pasarela ordenadamente.
 
+**Fase 4 (en casa, con el robot falso).** Tres terminales en la carpeta del repositorio:
+
+```bash
+# Terminal 1 · robot falso (imita la interfaz primaria del UR3e en 127.0.0.1:30001)
+python3 herramientas/robot_falso.py --quieto
+
+# Terminal 2 · la pasarela, ahora hacia el robot falso
+python3 pasarela.py --config config/pasarela.casa-robot.json
+
+# Terminal 3 · el cliente seguro (menú); pide la contraseña de cliente-a.key
+python3 cliente_seguro.py --config config/cliente.casa.json
+```
+
+Sin menú: `python3 cliente_seguro.py --config config/cliente.casa.json angulos --segundos 5`, y con
+`--directo` va al robot sin pasar por la pasarela. Para comparar tiempos (C10):
+`python3 cliente_seguro.py --config config/cliente.casa.json medir -n 20 --comparar`.
+
 **En el laboratorio.** Copia `config/pasarela.ejemplo.json` a `config/pasarela.json`, pon la IP de la
 pasarela en `escucha.ip` y la del robot en `destino.ip`, y arranca con `python3 pasarela.py`.
 
 **Pruebas automáticas** (crean su propia PKI temporal; no usan `~/pki`):
 
 ```bash
-python3 -m unittest -v pruebas.test_pasarela
+python3 -m unittest -v pruebas.test_pasarela pruebas.test_cliente
 ```
 
 ## Seguridad del repositorio
