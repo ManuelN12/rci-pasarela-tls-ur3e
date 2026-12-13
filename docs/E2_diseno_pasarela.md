@@ -105,17 +105,17 @@ equipo.
 
 Cada sesión tiene un `threading.Event` llamado `fin`, y la pasarela uno global llamado `parar`.
 
-- Los dos sentidos leen con un tiempo límite corto (0,5 s). Si `recv` agota el tiempo sin datos, no pasa
-  nada: comprueban `fin` y `parar` y vuelven a leer. Esto **no añade retardo a los datos**: cuando llegan
+- Los dos sentidos esperan datos con un tiempo límite corto (0,5 s, con `select`). Si no llega nada, no
+  pasa nada: comprueban `fin` y `parar` y vuelven a esperar. Esto **no añade retardo a los datos**: cuando llegan
   bytes, `recv` vuelve en el acto. Solo sirve para que un hilo bloqueado se entere de que debe terminar.
 - Cuando un sentido detecta el final (lectura de 0 bytes o excepción), lo registra y activa `fin`. El
   otro sentido lo ve en menos de 0,5 s y termina.
 - Cuando los dos han terminado, el hilo de sesión cierra: primero el robot (`close`, que envía FIN) y
   después el cliente con `unwrap()` (envía `close_notify`) y `close`.
 
-Se ha comprobado con un prototipo (biblioteca estándar de Python, OpenSSL 3) que este esquema funciona:
+Se ha comprobado con las pruebas automáticas (`pruebas/test_pasarela.py`, una por requisito P1–P16):
 1 MB reenviado en los dos sentidos a la vez llega íntegro, tres clientes se atienden mientras un cuarto
-está conectado sin hacer el handshake, y los cierres de cada lado se detectan.
+está conectado sin hacer el handshake, y los cierres de cada lado se detectan. Ver también el apartado 9.
 
 ## 4. Qué se cierra en cada caso
 
@@ -194,10 +194,26 @@ El código que reenvía bytes no sabe si el otro extremo es un servidor de eco, 
 solo recibe un socket ya conectado. Para pasar de la Fase 3 a la Fase 5 **solo se cambia `destino` en la
 configuración**. Si hubiera que tocar el código, el diseño no habría separado bien el reenvío del destino.
 
-## 9. Punto a vigilar en las pruebas
+## 9. Dos hilos sobre un mismo socket TLS: problema encontrado y solución
 
-Durante una sesión, un hilo lee del socket TLS del cliente mientras otro escribe en él. OpenSSL recomienda
-no usar el mismo objeto TLS desde dos hilos a la vez, pero el diseño del enunciado (dos hilos por cliente)
-lo implica. El prototipo no ha dado problemas, incluso con 1 MB en los dos sentidos a la vez. Se repetirá
-la prueba de carga en la Fase 3 y en la Fase 5. Los **cierres**, en cambio, los hace siempre un único
-hilo (el de sesión), cuando los dos sentidos ya han terminado.
+Durante una sesión, un hilo lee del socket TLS del cliente mientras el otro escribe en él. Un objeto TLS de
+OpenSSL **no admite que dos hilos lo usen a la vez**. En la Fase 3 la prueba de carga (1 MB en los dos
+sentidos a la vez) lo confirmó:
+
+| Entorno | Resultado sin protección |
+|---|---|
+| Python 3.13 + OpenSSL 3.x (entorno de desarrollo) | Correcto |
+| Python 3.10.12 + **OpenSSL 3.0.2** (Ubuntu 22.04, como el PC del laboratorio) | **Falla**: a los ~186 KB la pasarela recibe registros corruptos (`WRONG_VERSION_NUMBER`) y corta la sesión |
+
+**Solución, manteniendo los dos hilos por cliente:** la clase `CanalTLS` turna el acceso al objeto TLS con
+un cerrojo (`threading.Lock`):
+
+- El socket TLS pasa a modo **no bloqueante**. Cada `recv` o `send` se hace **dentro** del cerrojo y dura
+  microsegundos: o hay datos y los devuelve, o lanza `SSLWantReadError` / `SSLWantWriteError`.
+- La **espera** a que lleguen datos (o a que haya sitio para enviar) se hace **fuera** del cerrojo, con
+  `select()`. Así, el hilo que espera datos del cliente nunca impide al otro hilo escribirle.
+- Sobre el socket TCP del robot no hace falta cerrojo: un socket normal sí admite leer y escribir a la vez
+  desde dos hilos (`CanalTCP` solo unifica la interfaz).
+
+Con este cambio la prueba de carga pasa en los dos entornos (5 de 5 ejecuciones seguidas con OpenSSL 3.0.2).
+Los **cierres** los sigue haciendo un único hilo (el de sesión), cuando los dos sentidos ya han terminado.

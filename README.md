@@ -32,7 +32,7 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 |---|---|---|
 | 1 | PKI propia con OpenSSL: CA, pasarela, cliente-a y cliente-b; prueba de humo | ✅ En casa (SAN 127.0.0.1). Registro en [`docs/E1_registro_pki.md`](docs/E1_registro_pki.md) |
 | 2 | Diseño de la pasarela: conexiones, hilos y cierres | 📝 Pendiente de revisión del profesor: [`docs/E2_diseno_pasarela.md`](docs/E2_diseno_pasarela.md) |
-| 3 | Pasarela contra un servidor de eco (requisitos P1–P16) | ⏳ |
+| 3 | Pasarela contra un servidor de eco (requisitos P1–P16) | ✅ 16 pruebas automáticas superadas |
 | 4 | Cliente seguro (requisitos C1–C10) | ⏳ |
 | 5 | Pasarela con el robot real y pruebas de aceptación | ⏳ |
 
@@ -49,11 +49,53 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 │   ├── pasarela.ext           extensiones del certificado de servidor
 │   ├── cliente.ext            extensiones de los certificados de cliente
 │   └── reemitir_pasarela.sh   en el laboratorio: reemite el certificado de la pasarela con su IP real
+├── config/
+│   ├── pasarela.ejemplo.json  configuración de ejemplo (laboratorio)
+│   └── pasarela.casa.json     Fase 3 en casa: escucha en 127.0.0.1, destino = servidor de eco
+├── herramientas/
+│   └── servidor_eco.py        servidor TCP de eco (hace de "robot" en la Fase 3)
+├── pruebas/
+│   └── test_pasarela.py       una prueba automática por requisito (P1–P16)
+├── pasarela.py                la pasarela
 ├── README.md
 └── .gitignore                 excluye claves, .p12, configuraciones reales, registros y capturas
 ```
 
 La PKI completa (con las claves) vive en `~/pki`, en el disco de Linux, no en el repositorio.
+
+## Cómo ejecutar la pasarela
+
+Requisitos: Linux (o WSL), Python 3.8 o posterior y la PKI de la Fase 1 en `~/pki`. No hace falta instalar
+nada más: solo se usa la biblioteca estándar.
+
+**Fase 3 (en casa, contra el servidor de eco).** Dos terminales en la carpeta del repositorio:
+
+```bash
+# Terminal 1 · el "robot" de pruebas
+python3 herramientas/servidor_eco.py --ver-datos
+
+# Terminal 2 · la pasarela (pide la contraseña de pasarela.key)
+python3 pasarela.py --config config/pasarela.casa.json
+```
+
+Un tercer terminal hace de cliente con OpenSSL mientras no esté el cliente de la Fase 4:
+
+```bash
+openssl s_client -connect 127.0.0.1:3000 -tls1_3 -CAfile ~/pki/publico/ca.crt \
+   -cert ~/pki/cliente-a/cliente-a.crt -key ~/pki/cliente-a/cliente-a.key -verify_ip 127.0.0.1
+```
+
+Lo que se escribe vuelve por el eco. El registro queda en `registros/pasarela.log`. `Ctrl+C` detiene la
+pasarela ordenadamente.
+
+**En el laboratorio.** Copia `config/pasarela.ejemplo.json` a `config/pasarela.json`, pon la IP de la
+pasarela en `escucha.ip` y la del robot en `destino.ip`, y arranca con `python3 pasarela.py`.
+
+**Pruebas automáticas** (crean su propia PKI temporal; no usan `~/pki`):
+
+```bash
+python3 -m unittest -v pruebas.test_pasarela
+```
 
 ## Seguridad del repositorio
 
