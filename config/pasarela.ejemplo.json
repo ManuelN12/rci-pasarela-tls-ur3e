@@ -1,0 +1,14 @@
+{
+  "_comentario": "Copia este fichero a config/pasarela.json y ajusta las IP. La contraseña de la clave NO va aquí: se pide al arrancar (o variable PASARELA_CLAVE).",
+  "escucha":     {"ip": "10.172.21.30", "puerto": 3000},
+  "destino":     {"ip": "10.172.21.203", "puerto": 30001},
+  "tls": {
+    "ca":          "~/pki/publico/ca.crt",
+    "certificado": "~/pki/pasarela/pasarela.crt",
+    "clave":       "~/pki/pasarela/pasarela.key"
+  },
+  "autorizados": ["cliente-a"],
+  "tiempos":     {"handshake_s": 10, "conexion_destino_s": 5},
+  "max_clientes": 8,
+  "registro":    "registros/pasarela.log"
+}

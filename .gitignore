@@ -18,6 +18,7 @@ config/cliente.json
 # Registros y capturas (las capturas van en el zip de entrega, no en el repositorio)
 *.log
 logs/
+registros/
 *.pcap
 *.pcapng
 

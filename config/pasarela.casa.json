@@ -1,0 +1,14 @@
+{
+  "_comentario": "Fase 3 en casa: pasarela y clientes en el mismo equipo (127.0.0.1); el destino es el servidor de eco.",
+  "escucha":     {"ip": "127.0.0.1", "puerto": 3000},
+  "destino":     {"ip": "127.0.0.1", "puerto": 5020},
+  "tls": {
+    "ca":          "~/pki/publico/ca.crt",
+    "certificado": "~/pki/pasarela/pasarela.crt",
+    "clave":       "~/pki/pasarela/pasarela.key"
+  },
+  "autorizados": ["cliente-a"],
+  "tiempos":     {"handshake_s": 10, "conexion_destino_s": 5},
+  "max_clientes": 8,
+  "registro":    "registros/pasarela.log"
+}
