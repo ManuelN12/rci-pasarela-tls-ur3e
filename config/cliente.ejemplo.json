@@ -1,0 +1,12 @@
+{
+  "_comentario": "Copia este fichero a config/cliente.json (en la VM del cliente) y ajusta las IP. 'modo': 'pasarela' (TLS) o 'directo' (TCP al robot, sin cifrar, solo para comparar). La contraseña de la clave NO va aquí.",
+  "pasarela": {"ip": "10.172.21.30", "puerto": 3000},
+  "robot":    {"ip": "10.172.21.203", "puerto": 30001},
+  "tls": {
+    "ca":          "~/pki/publico/ca.crt",
+    "certificado": "~/pki/cliente-a/cliente-a.crt",
+    "clave":       "~/pki/cliente-a/cliente-a.key"
+  },
+  "modo": "pasarela",
+  "timeout_conexion_s": 5
+}

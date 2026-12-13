@@ -1,0 +1,14 @@
+{
+  "_comentario": "Fase 4 en casa: la pasarela reenvía al robot falso (herramientas/robot_falso.py) en 127.0.0.1:30001.",
+  "escucha":     {"ip": "127.0.0.1", "puerto": 3000},
+  "destino":     {"ip": "127.0.0.1", "puerto": 30001},
+  "tls": {
+    "ca":          "~/pki/publico/ca.crt",
+    "certificado": "~/pki/pasarela/pasarela.crt",
+    "clave":       "~/pki/pasarela/pasarela.key"
+  },
+  "autorizados": ["cliente-a"],
+  "tiempos":     {"handshake_s": 10, "conexion_destino_s": 5},
+  "max_clientes": 8,
+  "registro":    "registros/pasarela.log"
+}

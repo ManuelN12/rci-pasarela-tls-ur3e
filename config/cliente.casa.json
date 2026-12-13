@@ -1,0 +1,12 @@
+{
+  "_comentario": "En casa: pasarela en 127.0.0.1:3000 y robot falso en 127.0.0.1:30001 (para --directo).",
+  "pasarela": {"ip": "127.0.0.1", "puerto": 3000},
+  "robot":    {"ip": "127.0.0.1", "puerto": 30001},
+  "tls": {
+    "ca":          "~/pki/publico/ca.crt",
+    "certificado": "~/pki/cliente-a/cliente-a.crt",
+    "clave":       "~/pki/cliente-a/cliente-a.key"
+  },
+  "modo": "pasarela",
+  "timeout_conexion_s": 5
+}

@@ -119,6 +119,8 @@ def crear_registro(fichero: Path, en_pantalla: bool = True) -> logging.Logger:
     fichero.parent.mkdir(parents=True, exist_ok=True)
     reg = logging.getLogger("pasarela")
     reg.setLevel(logging.INFO)
+    for viejo in reg.handlers:          # si se crea dos veces (pruebas), cerrar los ficheros anteriores
+        viejo.close()
     reg.handlers.clear()
     formato = logging.Formatter("%(asctime)s %(levelname)-7s %(message)s", "%Y-%m-%d %H:%M:%S")
     manejadores = [logging.FileHandler(fichero, encoding="utf-8")]
