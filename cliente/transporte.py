@@ -81,14 +81,18 @@ class TransporteTLS:
     """TLS 1.3 con autenticación mutua hacia la pasarela."""
     nombre = "TLS 1.3 a través de la pasarela"
 
-    def __init__(self, ca: Path, certificado: Path, clave: Path, contrasena: str) -> None:
+    def __init__(self, ca: Path, certificado: Optional[Path], clave: Optional[Path],
+                 contrasena: Optional[str]) -> None:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)  # lado cliente: valida al servidor por defecto
         ctx.minimum_version = ssl.TLSVersion.TLSv1_3    # C4: solo TLS 1.3
         # C3: SOLO la CA del laboratorio (no las del sistema). PROTOCOL_TLS_CLIENT ya activa
         # verify_mode = CERT_REQUIRED, check_hostname = True y la comprobación del uso serverAuth.
         ctx.load_verify_locations(cafile=str(ca))
-        # C2: el certificado del cliente que se presentará en el handshake (clave cifrada, C1)
-        ctx.load_cert_chain(str(certificado), str(clave), password=contrasena)
+        # C2: el certificado del cliente que se presentará en el handshake (clave cifrada, C1).
+        # Sin certificado solo para la prueba de la demostración: la pasarela debe rechazarlo.
+        if certificado is not None:
+            ctx.load_cert_chain(str(certificado), str(clave), password=contrasena)
+        self.sin_certificado = certificado is None
         self.contexto = ctx
         self.tiempos: Dict[str, float] = {}
 
