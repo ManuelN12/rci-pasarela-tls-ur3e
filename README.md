@@ -43,17 +43,21 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 │   ├── E1_registro_pki.md     E1 · registro de la PKI, prueba de humo y análisis de la captura
 │   ├── E2_diseno_pasarela.md  E2 · diseño: conexiones, hilos y qué se cierra en cada caso
 │   ├── F4_cliente_seguro.md   Fase 4 · qué se reutiliza del cliente, requisitos C1–C10, mensajes y tiempos
+│   ├── GUIA_LABORATORIO.md    chuleta para el laboratorio y la demostración
 │   └── img/                   capturas de pantalla para el informe
 ├── pki/
 │   ├── certificados/          ca.crt y certificados de los equipos (solo la parte pública)
 │   ├── salidas/               salidas de openssl para el informe (la captura .pcap no se versiona)
 │   ├── pasarela.ext           extensiones del certificado de servidor
 │   ├── cliente.ext            extensiones de los certificados de cliente
-│   └── reemitir_pasarela.sh   en el laboratorio: reemite el certificado de la pasarela con su IP real
+│   ├── reemitir_pasarela.sh   en el laboratorio: reemite el certificado de la pasarela con su IP real
+│   └── emitir_cliente_serverauth.sh  certificado para la prueba "cliente con serverAuth" (P6)
 ├── cliente/
 │   ├── ur_protocolo.py        decodificación de los mensajes del UR3e (SIN CAMBIOS, de la práctica de TCP/IP)
 │   ├── ur_conexion.py         conexión con el robot (de la práctica de TCP/IP; solo cambia el transporte)
-│   └── transporte.py          TransporteTCP (directo) y TransporteTLS (pasarela)
+│   ├── transporte.py          TransporteTCP (directo) y TransporteTLS (pasarela)
+│   ├── visor.py               visor 3D con PyBullet (SIN CAMBIOS, de la práctica de TCP/IP)
+│   └── configuracion.py       convenio de ángulos del visor (SIN CAMBIOS, de la práctica de TCP/IP)
 ├── config/
 │   ├── pasarela.ejemplo.json  configuración de ejemplo de la pasarela (laboratorio)
 │   ├── pasarela.casa.json     Fase 3 en casa: escucha en 127.0.0.1, destino = servidor de eco
@@ -68,12 +72,23 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 │   └── test_cliente.py        pruebas del cliente (C1–C10)
 ├── medidas/                   CSV de los tiempos de respuesta (C10)
 ├── pasarela.py                la pasarela
-├── cliente_seguro.py          el cliente seguro (menú y órdenes)
+├── cliente_seguro.py          el cliente seguro (menú y órdenes; 7: pruebas de la demostración; 8: robot en 3D)
+├── lanzador.py                punto de entrada único con menú (el que se empaqueta en el .exe)
+├── construir_exe.bat          Windows: crea dist\pasarela_tls_ur3e\pasarela_tls_ur3e.exe y su zip
 ├── README.md
 └── .gitignore                 excluye claves, .p12, configuraciones reales, registros y capturas
 ```
 
 La PKI completa (con las claves) vive en `~/pki`, en el disco de Linux, no en el repositorio.
+
+## Ejecutable de Windows (como en el visualizador del UR3e)
+
+Doble clic en `construir_exe.bat` (usa el entorno conda `ur3e`). Crea `dist\pasarela_tls_ur3e\pasarela_tls_ur3e.exe`
+y `dist\pasarela_tls_ur3e.zip`. El `.exe` muestra un menú: 1 pasarela, 2 cliente seguro, 3 robot falso, 4 servidor
+de eco; se abre una vez por programa (una ventana cada uno). La configuración va en `config\` junto al `.exe`, y los
+certificados se buscan en `%USERPROFILE%\pki` (ver `docs/GUIA_LABORATORIO.md`, apartado A).
+
+En Linux no hace falta ejecutable: `python3 lanzador.py` muestra el mismo menú.
 
 ## Cómo ejecutar la pasarela
 

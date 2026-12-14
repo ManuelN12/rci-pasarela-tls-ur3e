@@ -27,3 +27,8 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Ejecutable (se construye con construir_exe.bat; no se versiona)
+build/
+dist/
+*.spec

@@ -5,3 +5,6 @@
 # Con CRLF (Windows), bash falla con errores como "$'\r': command not found".
 *.sh  text eol=lf
 *.ext text eol=lf
+
+# Los .bat se ejecutan en Windows: siempre con CRLF.
+*.bat text eol=crlf
