@@ -29,13 +29,20 @@ import getpass
 import json
 import os
 import ssl
+import socket
 import statistics
 import sys
+import threading
 import time
 from math import degrees, pi
 from pathlib import Path
 
-CARPETA = Path(__file__).resolve().parent
+# Carpeta del programa: la del .py, o la del .exe si va empaquetado con PyInstaller
+# (config/ y registros/ van junto al .exe, para poder cambiar IP sin reconstruirlo).
+if getattr(sys, "frozen", False):
+    CARPETA = Path(sys.executable).resolve().parent
+else:
+    CARPETA = Path(__file__).resolve().parent
 sys.path.insert(0, str(CARPETA / "cliente"))
 
 import ur_protocolo as ur                                   # noqa: E402  (sin cambios, C6)
@@ -69,19 +76,39 @@ def cargar_configuracion(fichero: Path) -> dict:
     }
 
 
-def crear_transporte_tls(cfg: dict) -> TransporteTLS:
-    for nombre in ("ca", "certificado", "clave"):
-        if not cfg[nombre].is_file():
-            raise SystemExit(f"No existe {cfg[nombre]} (tls.{nombre} en la configuración).")
+def rutas_certificado(cfg: dict, nombre: str) -> tuple:
+    """'cliente-b' -> ~/pki/cliente-b/cliente-b.crt y .key (junto a los demás de la PKI);
+    una ruta a un .crt -> ese .crt y el .key del mismo nombre."""
+    if nombre.endswith(".crt"):
+        crt = _ruta(nombre)
+    else:
+        crt = cfg["certificado"].parent.parent / nombre / f"{nombre}.crt"
+    return crt, crt.with_suffix(".key")
+
+
+def crear_transporte_tls(cfg: dict, ca: Path | None = None, certificado: str | None = None,
+                         sin_certificado: bool = False) -> TransporteTLS:
+    ca = ca or cfg["ca"]
+    if sin_certificado:
+        crt = clave = None
+    elif certificado:
+        crt, clave = rutas_certificado(cfg, certificado)
+    else:
+        crt, clave = cfg["certificado"], cfg["clave"]
+    for fichero in (ca, crt, clave):
+        if fichero is not None and not fichero.is_file():
+            raise SystemExit(f"No existe {fichero}. Revisa la configuración o la ruta indicada.")
+    if crt is None:
+        return TransporteTLS(ca, None, None, None)
     desde_entorno = os.environ.get("CLIENTE_CLAVE")
     intentos = 1 if desde_entorno is not None else 3
     for i in range(intentos):
         contrasena = desde_entorno if desde_entorno is not None else getpass.getpass(
-            f"Contraseña de {cfg['clave'].name}: ")
+            f"Contraseña de {clave.name}: ")
         try:
-            return TransporteTLS(cfg["ca"], cfg["certificado"], cfg["clave"], contrasena)
+            return TransporteTLS(ca, crt, clave, contrasena)
         except ssl.SSLError as e:
-            print(f"✗ No se puede cargar tu clave ({e.reason or e}): ¿contraseña incorrecta? ({i + 1}/{intentos})")
+            print(f"✗ No se puede cargar la clave ({e.reason or e}): ¿contraseña incorrecta? ({i + 1}/{intentos})")
         finally:
             contrasena = None
     raise SystemExit(2)
@@ -133,7 +160,8 @@ def ver_angulos(destino: Destino, segundos: float | None) -> int:
             if conexion.conectado:
                 estaba_conectado = True
             elif conexion.ultimo_error is not None and destino.transporte.es_fatal(conexion.ultimo_error):
-                return 3          # certificados, versión...: reintentar no lo arregla (mensaje ya mostrado)
+                print("✗ No se reintenta: es un problema de certificados o de versión de TLS, no de la red.")
+                return 3          # reintentar no lo arregla (el motivo ya se ha mostrado)
             elif estaba_conectado:
                 if conexion.bytes_conexion == 0 and not destino.directo:
                     return 4      # la pasarela cerró justo después del handshake (mensaje ya mostrado)
@@ -155,6 +183,76 @@ def ver_angulos(destino: Destino, segundos: float | None) -> int:
         print()
     finally:
         conexion.cerrar("fin de la lectura")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# El robot en 3D (PyBullet), con el visor de la práctica de TCP/IP sin cambios
+# ---------------------------------------------------------------------------
+POSE_DIRECTO = [0.0, -0.45, 0.0, 0.0, 0.0, 0.0]      # a un lado...
+POSE_PASARELA = [0.0, 0.45, 0.0, 0.0, 0.0, 0.0]      # ...y al otro (en metros)
+SIN_DATOS_S = 1.0                                    # sin estados durante este tiempo: robot en rojo
+
+
+def ver_en_3d(destinos: list) -> int:
+    """Un UR3e en la ventana de PyBullet por cada destino (directo y/o pasarela).
+
+    Un solo hilo lee las conexiones por turnos (recv con 20 ms de espera) y es el único
+    que llama a PyBullet, como exige el visor. Cada robot simulado se mueve con los
+    ángulos que llegan por SU camino: si el directo y el de la pasarela se mueven igual,
+    la pasarela no cambia nada de lo que dice el robot (C6).
+    """
+    from configuracion import ConvenioAngulos          # de la práctica de TCP/IP, sin cambios
+    from visor import Visor                            # ídem; importa PyBullet
+    visor = Visor(ConvenioAngulos())
+    robots = []
+    for d in destinos:
+        pose = POSE_DIRECTO if d.directo else POSE_PASARELA
+        if len(destinos) == 1:
+            pose = [0.0] * 6
+        con = ConexionUR("directo" if d.directo else "pasarela", d.ip, d.puerto,
+                         tam_cabecera=ur.CABECERA_PRIMARIA.size, silencio_max=2.0,
+                         timeout_conexion=d.timeout, timeout_recv=0.02, transporte=d.transporte)
+        robots.append({"d": d, "con": con, "id": visor.anadir_robot(pose), "ultimo": 0.0, "n": 0})
+        lado = "" if len(destinos) == 1 else (" · a la izquierda" if d.directo else " · a la derecha")
+        print(f"· {d.texto}{lado}")
+    print("\nLa ventana 3D sigue al robot. Ctrl+C aquí para salir.\n")
+    informe = time.monotonic()
+    try:
+        while True:
+            for r in robots:
+                for msg in r["con"].leer():
+                    if ur.tipo_mensaje(msg) == ur.MENSAJE_ROBOT:
+                        m = ur.decodificar_mensaje_robot(msg)
+                        if m.texto:
+                            print(f"  [{r['con'].nombre} · {m.nombre}] {m.texto}")
+                    elif ur.tipo_mensaje(msg) == ur.MENSAJE_ESTADO_ROBOT:
+                        estado = ur.decodificar_estado(msg)
+                        if estado.q_actual:
+                            visor.mover(r["id"], estado.q_actual)
+                            r["ultimo"] = time.monotonic()
+                            r["n"] += 1
+                e = r["con"].ultimo_error
+                if not r["con"].conectado and e is not None and r["d"].transporte.es_fatal(e):
+                    print("✗ No se reintenta: es un problema de certificados o de versión de TLS.")
+                    return 3
+                visor.marcar_sin_datos(r["id"], time.monotonic() - r["ultimo"] > SIN_DATOS_S)
+            if time.monotonic() - informe >= 5:
+                t = time.monotonic() - informe
+                informe = time.monotonic()
+                print(f"[{time.strftime('%H:%M:%S')}] " + " · ".join(
+                    f"{r['con'].nombre}: {r['n'] / t:4.1f} estados/s" for r in robots), flush=True)
+                for r in robots:
+                    r["n"] = 0
+    except KeyboardInterrupt:
+        print()
+    except Exception as e:                             # ventana de PyBullet cerrada a mano
+        if "pybullet" not in type(e).__module__.lower() and "physics server" not in str(e).lower():
+            raise
+        print("Ventana 3D cerrada.")
+    finally:
+        for r in robots:
+            r["con"].cerrar("fin del visor 3D")
     return 0
 
 
@@ -250,6 +348,83 @@ def medir(destinos: list, n: int) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Pruebas de aceptación de la demostración
+# ---------------------------------------------------------------------------
+def probar_conexion(cfg: dict, titulo: str, esperado: str, **opciones) -> None:
+    """Conecta a la pasarela con otro certificado u otra CA, lee 4 s y enseña qué pasa."""
+    print(f"\n--- {titulo}\n    Esperado: {esperado}")
+    try:
+        transporte = crear_transporte_tls(cfg, **opciones)
+    except SystemExit as e:
+        print(f"✗ {e}")
+        return
+    ver_angulos(Destino(cfg, False, transporte), 4)
+
+
+def prueba_concurrencia(cfg: dict, destino: Destino, segundos: float = 6) -> None:
+    """Cuatro clientes a la vez y uno bloqueado: un cliente abre TCP y no hace el handshake;
+    otros tres leen el estado del robot por la pasarela. Los tres deben seguir recibiendo datos."""
+    print(f"\n--- 4 clientes a la vez y uno bloqueado ({segundos:.0f} s)")
+    bloqueado = socket.create_connection((destino.ip, destino.puerto), timeout=destino.timeout)
+    print(f"  cliente bloqueado: conexión TCP abierta desde {bloqueado.getsockname()[1]}, sin handshake")
+    estados = [0, 0, 0]
+
+    def lector(i: int) -> None:
+        con = ConexionUR(f"cliente {i + 1}", destino.ip, destino.puerto,
+                         tam_cabecera=ur.CABECERA_PRIMARIA.size, timeout_conexion=destino.timeout,
+                         transporte=destino.transporte, registro=lambda *a: None)
+        fin = time.monotonic() + segundos
+        try:
+            while time.monotonic() < fin:
+                for msg in con.leer():
+                    if ur.tipo_mensaje(msg) == ur.MENSAJE_ESTADO_ROBOT:
+                        estados[i] += 1
+        finally:
+            con.cerrar()
+
+    hilos = [threading.Thread(target=lector, args=(i,)) for i in range(3)]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    bloqueado.close()
+    for i, n in enumerate(estados, 1):
+        print(f"  cliente {i}: {n} mensajes de estado en {segundos:.0f} s "
+              f"({'✓ funciona' if n else '✗ sin datos'})")
+    print("  (a 10 Hz serían unos", int(segundos * 10), "por cliente)")
+
+
+def menu_demostracion(cfg: dict, destino_para) -> None:
+    while True:
+        print("\n=== Pruebas de la demostración (a través de la pasarela) ===\n"
+              "  1) Conectar como cliente-b (no autorizado)\n"
+              "  2) Conectar SIN certificado\n"
+              "  3) Conectar con la CA de otro estudiante\n"
+              "  4) Conectar con un certificado de cliente emitido con serverAuth\n"
+              "  5) 4 clientes a la vez y uno bloqueado\n"
+              "  0) Volver")
+        opcion = input("Opción: ").strip()
+        if opcion == "1":
+            probar_conexion(cfg, "cliente-b", "handshake correcto y cierre inmediato; motivo en el registro "
+                            "de la pasarela", certificado="cliente-b")
+        elif opcion == "2":
+            probar_conexion(cfg, "sin certificado", "la pasarela rechaza el handshake (certificate required)",
+                            sin_certificado=True)
+        elif opcion == "3":
+            ruta = input("ca.crt del otro estudiante (Enter = ~/otra-ca/ca.crt): ").strip() or "~/otra-ca/ca.crt"
+            probar_conexion(cfg, "CA de otro estudiante", "falla la validación EN EL CLIENTE, con la causa",
+                            ca=_ruta(ruta))
+        elif opcion == "4":
+            nombre = input("Certificado (Enter = cliente-serverauth): ").strip() or "cliente-serverauth"
+            probar_conexion(cfg, f"certificado {nombre} (serverAuth)",
+                            "la pasarela lo rechaza por uso no permitido", certificado=nombre)
+        elif opcion == "5":
+            prueba_concurrencia(cfg, destino_para(False))
+        elif opcion == "0":
+            return
+
+
+# ---------------------------------------------------------------------------
 # Menú
 # ---------------------------------------------------------------------------
 def menu(cfg: dict, directo: bool) -> int:
@@ -271,6 +446,8 @@ def menu(cfg: dict, directo: bool) -> int:
               "  4) Enviar una orden URScript\n"
               "  5) Medir tiempos de respuesta: directo y a través de la pasarela (20 peticiones)\n"
               f"  6) Cambiar a {'PASARELA (TLS)' if destino.directo else 'ROBOT DIRECTO (sin TLS)'}\n"
+              "  7) Pruebas de la demostración (cliente-b, sin certificado, otra CA...)\n"
+              "  8) Ver el robot en 3D (PyBullet): directo y por la pasarela, lado a lado\n"
               "  0) Salir")
         opcion = input("Opción: ").strip()
         if opcion == "1":
@@ -287,6 +464,13 @@ def menu(cfg: dict, directo: bool) -> int:
             medir([destino_para(True), destino_para(False)], 20)
         elif opcion == "6":
             destino = destino_para(not destino.directo)
+        elif opcion == "7":
+            menu_demostracion(cfg, destino_para)
+        elif opcion == "8":
+            try:
+                ver_en_3d([destino_para(True), destino_para(False)])
+            except SystemExit as e:                  # sin PyBullet (p. ej. en Ubuntu/WSL)
+                print(f"✗ {e}")
         elif opcion == "0":
             return 0
 
@@ -296,12 +480,18 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Cliente seguro del UR3e (TLS a través de la pasarela)")
     ap.add_argument("--config", default=str(CARPETA / "config" / "cliente.json"))
     ap.add_argument("--directo", action="store_true", help="directo al robot por TCP, sin TLS (C7)")
+    ap.add_argument("--ca", help="otra CA de confianza (prueba: CA de otro estudiante)")
+    ap.add_argument("--cert", help="otro certificado de cliente: nombre (cliente-b) o ruta a un .crt")
+    ap.add_argument("--sin-certificado", action="store_true", help="conectar sin certificado (prueba)")
     sub = ap.add_subparsers(dest="accion")
     a = sub.add_parser("angulos", help="ver ángulos y modo del robot")
     a.add_argument("--segundos", type=float, default=None)
     c = sub.add_parser("casa", help="movej a Home")
     c.add_argument("--si", action="store_true", help="no pedir confirmación")
     sub.add_parser("parar", help="stopj")
+    sub.add_parser("concurrencia", help="prueba: 4 clientes a la vez y uno bloqueado")
+    v = sub.add_parser("visor", help="el robot en 3D (PyBullet): directo y por la pasarela")
+    v.add_argument("--solo", choices=["pasarela", "directo"], help="un solo robot en la ventana")
     o = sub.add_parser("orden", help="enviar URScript")
     o.add_argument("texto")
     m = sub.add_parser("medir", help="tiempos de respuesta (C10)")
@@ -322,7 +512,24 @@ def main(argv=None) -> int:
         if args.comparar:
             return medir([Destino(cfg, True), Destino(cfg, False)], args.n)
         return medir([Destino(cfg, directo)], args.n)
-    destino = Destino(cfg, directo)
+    tls = None
+    if not directo and (args.ca or args.cert or args.sin_certificado):
+        tls = crear_transporte_tls(cfg, ca=_ruta(args.ca) if args.ca else None, certificado=args.cert,
+                                   sin_certificado=args.sin_certificado)
+    if args.accion == "visor" and args.solo == "directo":
+        return ver_en_3d([Destino(cfg, True)])
+    destino = Destino(cfg, directo, tls)
+    if args.accion == "concurrencia":
+        prueba_concurrencia(cfg, destino)
+        return 0
+    if args.accion == "visor":
+        pasarela = destino if not destino.directo else None
+        if args.solo == "directo":
+            return ver_en_3d([Destino(cfg, True)])
+        pasarela = pasarela or Destino(cfg, False, tls)
+        if args.solo == "pasarela":
+            return ver_en_3d([pasarela])
+        return ver_en_3d([Destino(cfg, True), pasarela])
     if args.accion == "angulos":
         return ver_angulos(destino, args.segundos)
     if args.accion == "casa":

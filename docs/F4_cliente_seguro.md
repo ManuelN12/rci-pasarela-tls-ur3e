@@ -14,7 +14,8 @@ la interfaz primaria del UR3e (puerto 30001) y le envía órdenes URScript. **So
 | `herramientas/robot_falso.py` | Práctica de TCP/IP | **Ninguno.** md5 `a9cc2bf9392c112c7ec0b2edf1a7335a` |
 | `cliente/ur_conexion.py` | Práctica de TCP/IP | Los sockets se piden a un **transporte** en vez de abrirlos con `socket.create_connection`; los mensajes de error y de cierre los redacta el transporte |
 | `cliente/transporte.py` | Nuevo | `TransporteTCP` (directo, sin cifrar) y `TransporteTLS` (pasarela): toda la parte TLS |
-| `cliente_seguro.py` | Nuevo | Programa con menú y órdenes: ángulos, Home, stopj, URScript, medir tiempos |
+| `cliente/visor.py`, `cliente/configuracion.py` | Práctica de TCP/IP | **Ninguno.** El visor 3D con PyBullet (md5 `ba301e6d…` y `a8c4a843…`) |
+| `cliente_seguro.py` | Nuevo | Programa con menú y órdenes: ángulos, Home, stopj, URScript, medir tiempos, pruebas de la demostración y robot en 3D |
 
 El cambio en `ur_conexion.py` se reduce a esto (diff completo: `git diff --no-index` contra el visualizador):
 
@@ -65,6 +66,12 @@ Los dos últimos casos de la tabla del enunciado ("cliente no autorizado" y "rob
 **indistinguibles para el cliente**: en los dos la pasarela termina el handshake y cierra sin enviar datos.
 Es intencionado: la pasarela no le explica a un cliente no autorizado por qué lo rechaza. El motivo está en
 el registro de la pasarela.
+
+**El robot en 3D (opción 8 del menú, o `cliente_seguro.py visor`).** Abre la ventana de PyBullet del visualizador
+con **dos UR3e lado a lado**: el de la izquierda se mueve con los ángulos leídos directamente del robot (TCP) y el
+de la derecha con los leídos a través de la pasarela (TLS). Si los dos se mueven igual, la pasarela no altera lo que
+dice el robot (C6). Un solo hilo lee las dos conexiones por turnos y es el único que llama a PyBullet; si un robot deja
+de recibir datos durante 1 s, se pinta de rojo (como en el notable del visualizador).
 
 ## 3. Pruebas en casa (robot falso)
 
