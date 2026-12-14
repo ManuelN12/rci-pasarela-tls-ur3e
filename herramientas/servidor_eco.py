@@ -46,10 +46,15 @@ def main() -> None:
     args = ap.parse_args()
 
     servidor = socket.create_server((args.ip, args.puerto))
+    servidor.settimeout(0.5)   # en Windows, Ctrl+C no interrumpe un accept() bloqueado: despertar a menudo
     print(f"Servidor de eco en {args.ip}:{args.puerto}. Ctrl+C para detenerlo.", flush=True)
     try:
         while True:
-            conexion, direccion = servidor.accept()
+            try:
+                conexion, direccion = servidor.accept()
+            except socket.timeout:
+                continue
+            conexion.settimeout(None)
             threading.Thread(target=atender, args=(conexion, direccion, args.ver_datos), daemon=True).start()
     except KeyboardInterrupt:
         print("\nServidor de eco detenido (se cierran todas las conexiones).")

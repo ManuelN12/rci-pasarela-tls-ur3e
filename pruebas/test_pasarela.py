@@ -338,6 +338,16 @@ class PruebasPasarela(unittest.TestCase):
         self.assertTrue(esperar(lambda: "sin close_notify" in self.registro()))
         self.assertTrue(esperar(lambda: self.eco.cerradas_por_el_otro == 1))
 
+    def test_P14_P15_el_destino_se_queda_callado_cable_cortado(self):
+        # Sin FIN ni RST: el destino simplemente deja de enviar (cable del robot desconectado)
+        self.config.silencio_destino_s = 0.8
+        with self.conectar() as s:
+            s.settimeout(5)
+            t0 = time.monotonic()
+            self.assertEqual(s.recv(10), b"")           # la pasarela cierra (close_notify)
+            self.assertLess(time.monotonic() - t0, 3)
+        self.assertTrue(esperar(lambda: "no envía datos desde hace" in self.registro()))
+
     # -- P16 -----------------------------------------------------------------
     def test_P16_parada_ordenada(self):
         clientes = [self.conectar() for _ in range(2)]

@@ -128,6 +128,7 @@ está conectado sin hacer el handshake, y los cierres de cada lado se detectan. 
 | **El cliente se va** de forma ordenada | El sentido cliente→robot lee 0 bytes (recibió `close_notify`) | C2 (FIN al robot), después C1 | — | IP, CN, "cerrada por el cliente", bytes en cada sentido, duración |
 | **El cliente se corta** (cable, proceso matado) | El sentido cliente→robot recibe `ssl.SSLEOFError` (TCP cerrado sin `close_notify`) o `ConnectionResetError` | C2, después C1 (sin `close_notify`: ya no hay nadie) | — | Igual, con "corte sin close_notify" |
 | **El robot se cae** | El sentido robot→cliente lee 0 bytes o recibe una excepción | C2, después C1 con `close_notify` | La conexión se cierra ordenadamente: `recv` devuelve `b''` | IP, CN, "el destino cerró la conexión" |
+| **Cable del robot desconectado** (no llega ni FIN ni RST) | El sentido robot→cliente lleva más de `silencio_destino_s` (1,5 s) sin datos; el UR3e envía su estado a 10 Hz | C2, después C1 con `close_notify` | Igual que la fila anterior | "el destino no envía datos desde hace 1.5 s (¿cable desconectado o robot colgado?)" |
 | **Parada de la pasarela** (`Ctrl+C`) | El hilo principal recibe `KeyboardInterrupt` | Deja de aceptar (cierra el socket de escucha), activa `parar`; cada sesión cierra C2 y C1 con `close_notify`; el principal espera a los hilos (P16) | Conexión cerrada ordenadamente | "pasarela detenida", una línea por sesión cerrada |
 
 Para distinguir un cierre ordenado de un corte (sexta fila), el socket TLS se crea con
@@ -149,7 +150,7 @@ Fichero JSON (`config/pasarela.json`; en el repositorio solo `config/pasarela.ej
     "clave":       "~/pki/pasarela/pasarela.key"
   },
   "autorizados": ["cliente-a"],
-  "tiempos":     {"handshake_s": 10, "conexion_destino_s": 5},
+  "tiempos":     {"handshake_s": 10, "conexion_destino_s": 5, "silencio_destino_s": 1.5},
   "max_clientes": 8,
   "registro":    "pasarela.log"
 }

@@ -8,7 +8,7 @@
     "clave":       "~/pki/pasarela/pasarela.key"
   },
   "autorizados": ["cliente-a"],
-  "tiempos":     {"handshake_s": 10, "conexion_destino_s": 5},
+  "tiempos":     {"handshake_s": 10, "conexion_destino_s": 5, "silencio_destino_s": 1.5},
   "max_clientes": 8,
   "registro":    "registros/pasarela.log"
 }

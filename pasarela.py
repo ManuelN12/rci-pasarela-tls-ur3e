@@ -41,7 +41,12 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CARPETA = Path(__file__).resolve().parent
+# Carpeta del programa: la del .py, o la del .exe si va empaquetado con PyInstaller
+# (config/ y registros/ van junto al .exe, para poder cambiar IP sin reconstruirlo).
+if getattr(sys, "frozen", False):
+    CARPETA = Path(sys.executable).resolve().parent
+else:
+    CARPETA = Path(__file__).resolve().parent
 
 # Tamaño máximo de cada lectura. Es solo un tope: recv devuelve lo que haya
 # llegado (1 byte o 64 KiB), y lo que llega se reenvía tal cual (P12).
@@ -73,6 +78,10 @@ class Configuracion:
     autorizados: list = field(default_factory=list)
     handshake_s: float = 10.0
     conexion_destino_s: float = 5.0
+    # Si el destino pasa este tiempo sin enviar nada, se da por caído (0 = no vigilar).
+    # El UR3e envía su estado a 10 Hz: un silencio de 1,5 s significa cable cortado o robot colgado,
+    # casos en los que no llega ni FIN ni RST. Con el servidor de eco debe ser 0 (solo responde).
+    silencio_destino_s: float = 0.0
     max_clientes: int = 8
     registro: Path = CARPETA / "registros" / "pasarela.log"
 
@@ -97,6 +106,7 @@ def cargar_configuracion(fichero: Path) -> Configuracion:
         autorizados=list(d.get("autorizados", [])),
         handshake_s=float(d.get("tiempos", {}).get("handshake_s", 10)),
         conexion_destino_s=float(d.get("tiempos", {}).get("conexion_destino_s", 5)),
+        silencio_destino_s=float(d.get("tiempos", {}).get("silencio_destino_s", 0)),
         max_clientes=int(d.get("max_clientes", 8)),
         registro=_ruta(d.get("registro", "registros/pasarela.log")),
     )
@@ -410,13 +420,21 @@ class Sesion:
     # -- copia en un sentido. La usan los dos hilos con los papeles cambiados.
     def _copiar(self, origen, destino, desde_cliente: bool) -> None:
         nombre_origen, nombre_destino = ("el cliente", "el destino") if desde_cliente else ("el destino", "el cliente")
+        silencio_max = 0.0 if desde_cliente else self.c.silencio_destino_s
+        ultimo_dato = time.monotonic()
         try:
             while not self.debe_parar():
                 # --- leer del origen
                 try:
                     datos = origen.recv(TAM_LECTURA, ESPERA_COMPROBACION_S)
                 except socket.timeout:
-                    continue                # no ha llegado nada: comprobar si hay que parar
+                    # No ha llegado nada: comprobar si hay que parar (bucle) y, en el sentido
+                    # destino→cliente, si el destino lleva demasiado callado (cable cortado).
+                    if silencio_max and time.monotonic() - ultimo_dato > silencio_max:
+                        self.terminar(f"el destino no envía datos desde hace {silencio_max:g} s "
+                                      "(¿cable desconectado o robot colgado?)")
+                        return
+                    continue
                 except ssl.SSLEOFError:     # TCP cerrado sin close_notify (proceso matado, cable...)
                     self.terminar("el cliente cortó la conexión sin close_notify", corte_cliente=True)
                     return
@@ -424,6 +442,7 @@ class Sesion:
                     self.terminar(f"error al leer de {nombre_origen}: {_describir(e)}",
                                   corte_cliente=desde_cliente)
                     return
+                ultimo_dato = time.monotonic()
                 if not datos:               # P15: 0 bytes = cierre ordenado del origen
                     self.terminar("cerrada por el cliente" if desde_cliente else "el destino cerró la conexión")
                     return
