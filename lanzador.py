@@ -30,6 +30,7 @@ PROGRAMAS = {
     "cliente": ("cliente_seguro", "Cliente seguro del UR3e (menú: ángulos, Home, tiempos, pruebas)", "cliente"),
     "falso": ("herramientas.robot_falso", "Robot falso (imita la interfaz primaria del UR3e, :30001)", None),
     "eco": ("herramientas.servidor_eco", "Servidor de eco (Fase 3)", None),
+    "red": ("herramientas.preparar_red", "Preparar red: URSim, pasarela y cliente en equipos distintos", None),
 }
 
 

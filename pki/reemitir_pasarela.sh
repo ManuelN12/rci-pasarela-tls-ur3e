@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Reemite el certificado de la pasarela para otra IP (la que asigne el profesor
-# en el laboratorio). Uso, desde la carpeta ~/pki:
+# Reemite el certificado de la pasarela para otra IP (la de la red donde se
+# haga la demostración). Uso, desde la carpeta ~/pki:
 #
-#     bash reemitir_pasarela.sh 10.172.21.30
+#     bash reemitir_pasarela.sh 192.168.1.50                 (esa IP y 127.0.0.1)
+#     bash reemitir_pasarela.sh 192.168.1.50 10.172.21.30    (varias IP y 127.0.0.1)
+#
+# 127.0.0.1 se añade siempre a la SAN, para seguir probando en un solo equipo
+# (robot falso) sin volver a reemitir. Cada IP de la SAN es una dirección en la
+# que el cliente acepta a la pasarela; la pasarela sigue escuchando solo en la IP
+# de su configuración (P1).
 #
 # Por qué solo la pasarela: es el único certificado que lleva una IP (en la SAN).
 # Los clientes se identifican por su CN, así que cliente-a y cliente-b siguen
@@ -15,7 +21,12 @@
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
-IP="${1:?Indica la IP de la pasarela, por ejemplo: bash reemitir_pasarela.sh 10.172.21.30}"
+[ $# -ge 1 ] || { echo "Indica la IP de la pasarela, por ejemplo: bash reemitir_pasarela.sh 192.168.1.50"; exit 1; }
+SAN="IP:127.0.0.1"
+for ip in "$@"; do
+  [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "No es una IP: $ip"; exit 1; }
+  [ "$ip" = "127.0.0.1" ] || SAN="IP:${ip}, ${SAN}"
+done
 # Trabaja en la carpeta actual (~/pki), no en la del script: el script puede
 # estar en el repositorio y la PKI en el disco de Linux.
 [ -f publico/ca.crt ] && [ -f ca-privado/ca.key ] || { echo "Ejecuta el script desde ~/pki (no encuentro la CA)"; exit 1; }
@@ -26,7 +37,7 @@ cat > pasarela.ext << FIN
 basicConstraints = critical, CA:FALSE
 keyUsage = critical, digitalSignature
 extendedKeyUsage = serverAuth
-subjectAltName = IP:${IP}
+subjectAltName = ${SAN}
 subjectKeyIdentifier = hash
 authorityKeyIdentifier = keyid, issuer
 FIN

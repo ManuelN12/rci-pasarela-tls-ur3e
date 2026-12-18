@@ -38,6 +38,7 @@ python -m PyInstaller --noconfirm --clean --console --name pasarela_tls_ur3e ^
     --hidden-import transporte --hidden-import ur_conexion --hidden-import ur_protocolo ^
     --hidden-import visor --hidden-import configuracion ^
     --hidden-import herramientas.robot_falso --hidden-import herramientas.servidor_eco ^
+    --hidden-import herramientas.preparar_red ^
     lanzador.py
 if errorlevel 1 goto error
 
@@ -57,7 +58,7 @@ if errorlevel 1 goto error
 
 echo.
 echo LISTO. Ejecutable: dist\pasarela_tls_ur3e\pasarela_tls_ur3e.exe
-echo Doble clic y elegir: 1 pasarela, 2 cliente, 3 robot falso, 4 servidor de eco.
+echo Doble clic y elegir: 1 pasarela, 2 cliente, 3 robot falso, 4 servidor de eco, 5 preparar red.
 echo Para tener varios a la vez, abrir el .exe varias veces (una ventana por programa).
 echo Los certificados se buscan en %USERPROFILE%\pki (ver config\*.json).
 pause

@@ -1,0 +1,14 @@
+{
+  "_comentario": "Demostración con URSim: pasarela y cliente en el portátil (127.0.0.1); la pasarela reenvía a la VM de URSim del otro PC (modo puente, ip a -> eth0). Si cambia la IP de la VM, cambia destino.ip.",
+  "escucha":     {"ip": "127.0.0.1", "puerto": 3000},
+  "destino":     {"ip": "10.172.18.67", "puerto": 30001},
+  "tls": {
+    "ca":          "~/pki/publico/ca.crt",
+    "certificado": "~/pki/pasarela/pasarela.crt",
+    "clave":       "~/pki/pasarela/pasarela.key"
+  },
+  "autorizados": ["cliente-a"],
+  "tiempos":     {"handshake_s": 10, "conexion_destino_s": 5, "silencio_destino_s": 1.5},
+  "max_clientes": 8,
+  "registro":    "registros/pasarela.log"
+}

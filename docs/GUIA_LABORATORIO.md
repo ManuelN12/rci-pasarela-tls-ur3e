@@ -73,3 +73,42 @@ Guarda también el registro de la pasarela (`registros/pasarela.log`) y el CSV d
 | El robot no se mueve | Robot en Local (C210A0), parada de protección | Remote en la consola y repetir la orden |
 | `No se puede cargar la clave` | Contraseña incorrecta | Repetir; son distintas la de la pasarela, la de los clientes y la de la CA |
 | Python sin TLS 1.3 | Python muy antiguo en el PC (en el proyecto KUKA el PC del laboratorio tenía Python 3.7) | `python3 -c "import ssl; print(ssl.HAS_TLSv1_3)"` debe dar `True`; si no, usar el `.exe` |
+
+## E. Demostración con URSim y dos equipos
+
+```
+          PORTÁTIL                                                          OTRO PC
+ VM URSim (UR3e) ◀──TCP :30001── PASARELA (escucha en la IP del portátil) ◀══ TLS :3000 ══ CLIENTE (órdenes)
+ VISOR 3D (opción 8): directo al URSim y a través de la pasarela
+```
+
+**Una vez, en casa:**
+
+1. **Red de la VM de URSim en modo puente.** VirtualBox → Configuración de la VM → Red → *Conectado a:
+   Adaptador puente*, sobre el adaptador con el que el portátil está en la red (Wi-Fi o Ethernet). Así URSim
+   tiene una IP de la misma red que el otro PC. Dentro de URSim, en un terminal: `ip a` (línea `inet` de `eth0`).
+2. **Certificado de la pasarela para la IP del portátil** (`ipconfig` → IPv4 del adaptador de la red). En Ubuntu:
+   ```bash
+   cd ~/pki && bash ".../pki/reemitir_pasarela.sh" 192.168.1.50      # SAN: esa IP y 127.0.0.1
+   cp -r ~/pki/pasarela /mnt/c/Users/Usuario/pki/
+   ```
+   Si la IP del portátil cambia (otra red, DHCP), hay que repetirlo; "Preparar red" lo comprueba.
+3. **Llevar al otro PC** (USB): `dist\pasarela_tls_ur3e.zip` (descomprimir) y, en `C:\Users\<usuario>\pki\`,
+   solo `publico\`, `cliente-a\`, `cliente-b\` y `cliente-serverauth\`; además `otra-ca\ca.crt`. **Nunca**
+   `pasarela\` ni `ca-privado\`: la clave de la pasarela solo en el portátil, la de la CA solo en tu Ubuntu.
+
+**El día de la demostración:**
+
+| Equipo | Paso |
+|---|---|
+| Portátil | Arrancar la VM → **URSim UR3** → en PolyScope encender el robot (*Inicializar → ON → START*); si tiene Control remoto activado, ponerlo en **Remote** |
+| Portátil | Lanzador → **5 · Preparar red** → **1** (pasarela): IP del portátil y del URSim. Tiene que salir ✓ en el certificado y en "Se llega al robot" |
+| Portátil | Lanzador → **1 · Pasarela** → `pasarela.json`. Cortafuegos de Windows: **Permitir** (también en redes públicas si la red es "Pública") |
+| Portátil | Lanzador → **2 · Cliente** → `cliente.json` → opción **8**: los dos UR3e en 3D (directo y por la pasarela) |
+| Otro PC | Lanzador → **5 · Preparar red** → **2** (cliente): IP del portátil y del URSim. Tiene que salir ✓ en "Se llega a la pasarela" |
+| Otro PC | Lanzador → **2 · Cliente** → `cliente.json`: opción **2** (Home), **4** (`movej`), **3** (stopj), **7** (pruebas), **5** (tiempos). Los dos robots 3D del portátil y el de PolyScope se mueven a la vez |
+
+**Wireshark en el portátil**, en el adaptador de la red (Wi-Fi o Ethernet): `tcp.port == 3000` es el tramo TLS que
+llega del otro PC por la red; `tcp.port == 30001` es el tramo en claro hacia el URSim. Si el tramo 30001 no aparece
+en ese adaptador (depende de cómo VirtualBox entrega el tráfico entre el portátil y la VM en modo puente), añade
+también el adaptador de loopback o captura ese tramo desde el otro PC con el cliente en modo directo.

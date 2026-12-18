@@ -14,6 +14,7 @@ ca-privado/
 # Configuración real del laboratorio (se versiona solo la de ejemplo)
 config/pasarela.json
 config/cliente.json
+config/*.anterior
 
 # Registros y capturas (las capturas van en el zip de entrega, no en el repositorio)
 *.log

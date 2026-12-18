@@ -34,7 +34,7 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 | 2 | Diseño de la pasarela: conexiones, hilos y cierres | 📝 Pendiente de revisión del profesor: [`docs/E2_diseno_pasarela.md`](docs/E2_diseno_pasarela.md) |
 | 3 | Pasarela contra un servidor de eco (requisitos P1–P16) | ✅ 16 pruebas automáticas superadas |
 | 4 | Cliente seguro (requisitos C1–C10) | ✅ En casa con el robot falso; 14 pruebas automáticas. [`docs/F4_cliente_seguro.md`](docs/F4_cliente_seguro.md) |
-| 5 | Pasarela con el robot real y pruebas de aceptación | ⏳ |
+| 5 | Pasarela con el robot y pruebas de aceptación | ✅ Demostración (18/12/2026) con URSim en otro PC: pasarela, cliente y visor 3D en el portátil; tramo TLS y tramo en claro capturados con Wireshark |
 
 ## Estructura
 
@@ -44,6 +44,7 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 │   ├── E2_diseno_pasarela.md  E2 · diseño: conexiones, hilos y qué se cierra en cada caso
 │   ├── F4_cliente_seguro.md   Fase 4 · qué se reutiliza del cliente, requisitos C1–C10, mensajes y tiempos
 │   ├── GUIA_LABORATORIO.md    chuleta para el laboratorio y la demostración
+│   ├── ORDENES_DEMO.txt       órdenes movej listas para pegar en el cliente
 │   └── img/                   capturas de pantalla para el informe
 ├── pki/
 │   ├── certificados/          ca.crt y certificados de los equipos (solo la parte pública)
@@ -63,10 +64,13 @@ Solo se usa la biblioteca estándar de Python (`ssl`, `socket`, `threading`, `js
 │   ├── pasarela.casa.json     Fase 3 en casa: escucha en 127.0.0.1, destino = servidor de eco
 │   ├── pasarela.casa-robot.json  Fase 4 en casa: destino = robot falso (127.0.0.1:30001)
 │   ├── cliente.ejemplo.json   configuración de ejemplo del cliente (laboratorio)
-│   └── cliente.casa.json      Fase 4 en casa
+│   ├── cliente.casa.json      Fase 4 en casa
+│   ├── pasarela.ursim.json    demostración: la pasarela reenvía al URSim (VM en otro PC)
+│   └── cliente.ursim.json     demostración: cliente y visor 3D contra la pasarela y el URSim
 ├── herramientas/
 │   ├── servidor_eco.py        servidor TCP de eco (hace de "robot" en la Fase 3)
-│   └── robot_falso.py         imita la interfaz primaria del UR3e (SIN CAMBIOS, de la práctica de TCP/IP)
+│   ├── robot_falso.py         imita la interfaz primaria del UR3e (SIN CAMBIOS, de la práctica de TCP/IP)
+│   └── preparar_red.py        asistente: escribe pasarela.json / cliente.json para URSim y varios equipos
 ├── pruebas/
 │   ├── test_pasarela.py       una prueba automática por requisito (P1–P16)
 │   └── test_cliente.py        pruebas del cliente (C1–C10)
@@ -85,7 +89,7 @@ La PKI completa (con las claves) vive en `~/pki`, en el disco de Linux, no en el
 
 Doble clic en `construir_exe.bat` (usa el entorno conda `ur3e`). Crea `dist\pasarela_tls_ur3e\pasarela_tls_ur3e.exe`
 y `dist\pasarela_tls_ur3e.zip`. El `.exe` muestra un menú: 1 pasarela, 2 cliente seguro, 3 robot falso, 4 servidor
-de eco; se abre una vez por programa (una ventana cada uno). La configuración va en `config\` junto al `.exe`, y los
+de eco, 5 preparar red (URSim y varios equipos: `docs/GUIA_LABORATORIO.md`, apartado E); se abre una vez por programa (una ventana cada uno). La configuración va en `config\` junto al `.exe`, y los
 certificados se buscan en `%USERPROFILE%\pki` (ver `docs/GUIA_LABORATORIO.md`, apartado A).
 
 En Linux no hace falta ejecutable: `python3 lanzador.py` muestra el mismo menú.

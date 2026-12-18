@@ -1,0 +1,35 @@
+ÓRDENES PARA LA DEMOSTRACIÓN (cliente -> opción 4 -> pegar una línea -> Enter)
+Ángulos en radianes: [base, hombro, codo, muñeca 1, muñeca 2, muñeca 3]   (1.5708 rad = 90°)
+Espera a que el robot llegue (unos 5 s) antes de mandar la siguiente.
+
+1) Home (brazo vertical)
+movej([0, -1.5708, 0, -1.5708, 0, 0], a=0.5, v=0.3)
+
+2) Girar la base 90°
+movej([1.5708, -1.5708, 0, -1.5708, 0, 0], a=0.5, v=0.3)
+
+3) Brazo hacia delante, herramienta mirando abajo
+movej([0, -1.0, 1.2, -1.7708, -1.5708, 0], a=0.5, v=0.3)
+
+4) Agacharse a la izquierda
+movej([1.2, -0.8, 1.4, -2.1708, -1.5708, 0], a=0.5, v=0.3)
+
+5) Agacharse a la derecha
+movej([-1.2, -0.8, 1.4, -2.1708, -1.5708, 0], a=0.5, v=0.3)
+
+6) Girar la muñeca 90° (desde la postura 5)
+movej([-1.2, -0.8, 1.4, -2.1708, -1.5708, 1.5708], a=0.5, v=0.3)
+
+7) Brazo levantado hacia atrás
+movej([0, -2.0, 0.8, -1.5708, 0, 0], a=0.5, v=0.3)
+
+8) Orden con error (10 rad fuera de límites): el robot la rechaza
+movej([10, 0, 0, 0, 0, 0], a=0.5, v=0.3)
+
+PARAR a medio camino: manda una orden y, mientras se mueve, opción 3 (stopj).
+VOLVER A HOME: opción 2 del menú (pregunta confirmación: s).
+
+En Wireshark, para ver la orden en claro en el tramo del robot:
+tcp.port == 30001 && frame contains "movej"
+y la misma búsqueda en el tramo TLS (sale vacía):
+tcp.port == 3000 && frame contains "movej"

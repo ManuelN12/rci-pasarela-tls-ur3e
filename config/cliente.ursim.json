@@ -1,0 +1,12 @@
+{
+  "_comentario": "Demostración con URSim: la pasarela en este portátil (127.0.0.1:3000); robot = VM de URSim, para el modo directo y el visor 3D.",
+  "pasarela": {"ip": "127.0.0.1", "puerto": 3000},
+  "robot":    {"ip": "10.172.18.67", "puerto": 30001},
+  "tls": {
+    "ca":          "~/pki/publico/ca.crt",
+    "certificado": "~/pki/cliente-a/cliente-a.crt",
+    "clave":       "~/pki/cliente-a/cliente-a.key"
+  },
+  "modo": "pasarela",
+  "timeout_conexion_s": 5
+}
